@@ -11,6 +11,7 @@
 namespace MediaWiki\Extension\SandboxLink;
 
 use MediaWiki\Config\Config;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Skin\Hook\SkinPreloadExistenceHook;
 use MediaWiki\Skin\Hook\SkinTemplateNavigation__UniversalHook;
 use MediaWiki\Skin\Skin;
@@ -65,10 +66,19 @@ class Hooks implements
 			return null;
 		}
 
-		if ( $title->exists() && $title->isRedirect() ) {
-			$href = $title->getLocalURL( [ 'redirect' => 'no' ] );
-		} elseif ( $title->exists() ) {
-			$href = $title->getLocalURL();
+		if ( $title->exists() ) {
+			$redirectStore = MediaWikiServices::getInstance()->getRedirectStore();
+			$redirect = Title::castFromLinkTarget( $redirectStore->getRedirectTarget( $title ) );
+			if ( $redirect ) {
+				if ( $redirect->exists() && $redirect->inNamespace( NS_USER ) && !$redirect->isExternal() ) {
+					$title = $redirect;
+					$href = $title->getLocalURL();
+				} else {
+					$href = $title->getLocalURL( [ 'redirect' => 'no' ] );
+				}
+			} else {
+				$href = $title->getLocalURL();
+			}
 		} else {
 			$query = [ 'action' => 'edit', 'redlink' => '1' ];
 
