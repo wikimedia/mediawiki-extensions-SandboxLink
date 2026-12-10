@@ -15,6 +15,7 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Skin\Hook\SkinPreloadExistenceHook;
 use MediaWiki\Skin\Hook\SkinTemplateNavigation__UniversalHook;
 use MediaWiki\Skin\Skin;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
 use Wikimedia\ArrayUtils\ArrayUtils;
 
@@ -22,23 +23,19 @@ class Hooks implements
 	SkinPreloadExistenceHook,
 	SkinTemplateNavigation__UniversalHook
 {
-	/** @var bool */
-	private $disableAnon;
+	private bool $disableAnon;
 
-	/**
-	 * @param Config $mainConfig
-	 */
 	public function __construct( Config $mainConfig ) {
 		$this->disableAnon = $mainConfig->get( 'SandboxLinkDisableAnon' );
 	}
 
 	/**
-	 * Return a Title for the page where the current user's sandbox is.
+	 * Return the name of the sandbox subpage. Also check whether the subpage should be displayed at all.
 	 *
 	 * @param Skin $skin For context
-	 * @return Title|null
+	 * @return string|null
 	 */
-	private function getSandboxTitle( Skin $skin ) {
+	private function getSandboxSubpageName( Skin $skin ): ?string {
 		if ( $this->disableAnon && !$skin->getUser()->isNamed() ) {
 			return null;
 		}
@@ -47,8 +44,37 @@ class Hooks implements
 		if ( $subpageMsg->isDisabled() ) {
 			return null;
 		}
+
+		return $subpageMsg->plain();
+	}
+
+	/**
+	 * Return a Title for the user page where the current user's sandbox is.
+	 *
+	 * @param Skin $skin For context
+	 * @return Title|null
+	 */
+	private function getUserSandboxTitle( Skin $skin ): ?Title {
+		$subpageName = $this->getSandboxSubpageName( $skin );
+		if ( $subpageName === null ) {
+			return null;
+		}
 		$username = $skin->getUser()->getName();
-		return Title::makeTitleSafe( NS_USER, $username . '/' . $subpageMsg->plain() );
+		return Title::makeTitleSafe( NS_USER, $username . '/' . $subpageName );
+	}
+
+	/**
+	 * Return a Title for the special page where the current user's sandbox is.
+	 *
+	 * @param Skin $skin For context
+	 * @return Title|null
+	 */
+	private function getSpecialSandboxTitle( Skin $skin ): ?Title {
+		$subpageName = $this->getSandboxSubpageName( $skin );
+		if ( $subpageName === null ) {
+			return null;
+		}
+		return SpecialPage::getTitleFor( 'Mypage', $subpageName );
 	}
 
 	/**
@@ -58,26 +84,26 @@ class Hooks implements
 	 * @param Skin $skin For context
 	 * @return array|null Link descriptor in a format accepted by PersonalUrls hook
 	 */
-	private function makeSandboxLink( Skin $skin ) {
+	private function makeSandboxLink( Skin $skin ): ?array {
 		$currentTitle = $skin->getTitle();
 
-		$title = $this->getSandboxTitle( $skin );
-		if ( !$title ) {
+		$userTitle = $this->getUserSandboxTitle( $skin );
+		$specialTitle = $this->getSpecialSandboxTitle( $skin );
+		if ( !$userTitle ) {
 			return null;
 		}
 
-		if ( $title->exists() ) {
+		if ( $userTitle->exists() ) {
 			$redirectStore = MediaWikiServices::getInstance()->getRedirectStore();
-			$redirect = Title::castFromLinkTarget( $redirectStore->getRedirectTarget( $title ) );
+			$redirect = Title::castFromLinkTarget( $redirectStore->getRedirectTarget( $userTitle ) );
 			if ( $redirect ) {
 				if ( $redirect->exists() && $redirect->inNamespace( NS_USER ) && !$redirect->isExternal() ) {
-					$title = $redirect;
-					$href = $title->getLocalURL();
+					$href = $specialTitle->getLocalURL();
 				} else {
-					$href = $title->getLocalURL( [ 'redirect' => 'no' ] );
+					$href = $userTitle->getLocalURL( [ 'redirect' => 'no' ] );
 				}
 			} else {
-				$href = $title->getLocalURL();
+				$href = $specialTitle->getLocalURL();
 			}
 		} else {
 			$query = [ 'action' => 'edit', 'redlink' => '1' ];
@@ -92,17 +118,17 @@ class Hooks implements
 				$query['preload'] = $preloadMsg->plain();
 			}
 
-			$href = $title->getLocalURL( $query );
+			$href = $specialTitle->getLocalURL( $query );
 		}
 
 		return [
 			'id' => 'pt-sandbox',
 			'text' => $skin->msg( 'sandboxlink-portlet-label' )->text(),
 			'href' => $href,
-			'link-class' => $title->exists() ? false : 'new',
+			'link-class' => $userTitle->exists() ? false : 'new',
 			'icon' => 'sandbox',
-			'exists' => $title->exists(),
-			'active' => $title->equals( $currentTitle ),
+			'exists' => $userTitle->exists(),
+			'active' => $userTitle->equals( $currentTitle ),
 		];
 	}
 
@@ -116,7 +142,7 @@ class Hooks implements
 	 * @return bool true
 	 */
 	public function onSkinPreloadExistence( &$titles, $skin ) {
-		$title = $this->getSandboxTitle( $skin );
+		$title = $this->getUserSandboxTitle( $skin );
 		if ( $title ) {
 			$titles[] = $title;
 		}
