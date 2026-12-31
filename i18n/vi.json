@@ -2,11 +2,12 @@
 	"@metadata": {
 		"authors": [
 			"Minh Nguyen",
-			"Trần Nguyễn Minh Huy"
+			"Trần Nguyễn Minh Huy",
+			"HungKhanh0106"
 		]
 	},
 	"sandboxlink-desc": "Thêm liên kết đến chỗ thử cá nhân của người dùng vào bảng chọn công cụ cá nhân",
 	"sandboxlink-subpage-name": "nháp",
 	"sandboxlink-portlet-label": "Chỗ thử",
-	"tooltip-pt-sandbox": "Chỗ thử riêng của bạn"
+	"tooltip-pt-sandbox": "Trang nháp của tôi"
 }
